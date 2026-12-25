@@ -44,23 +44,53 @@
 
     <nav id="tabs" class="tabs" role="tablist"></nav>
 
-    <form id="add-form" class="add" autocomplete="off">
-      <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="新增項目…" aria-label="新增項目">
-      <button type="submit" class="primary" aria-label="新增">＋</button>
-    </form>
+    <div id="lists-view">
+      <form id="add-form" class="add" autocomplete="off">
+        <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="新增項目…" aria-label="新增項目">
+        <button type="submit" class="primary" aria-label="新增">＋</button>
+      </form>
 
-    <main class="lists">
-      <ul id="todo-items" class="items"></ul>
-      <p id="empty" class="empty" hidden>這份清單是空的 ✨</p>
-      <div id="done-section" hidden>
-        <div class="done-head">
-          <span id="done-label">已完成</span>
-          <button id="clear-done" class="ghost small" type="button">清除已完成</button>
+      <main class="lists">
+        <ul id="todo-items" class="items"></ul>
+        <p id="empty" class="empty" hidden>這份清單是空的 ✨</p>
+        <div id="done-section" hidden>
+          <div class="done-head">
+            <span id="done-label">已完成</span>
+            <button id="clear-done" class="ghost small" type="button">清除已完成</button>
+          </div>
+          <ul id="done-items" class="items done"></ul>
         </div>
-        <ul id="done-items" class="items done"></ul>
-      </div>
+      </main>
+    </div>
+
+    <!-- 手繪便條 -->
+    <main id="notes-view" hidden>
+      <button id="new-note" class="primary new-note" type="button" hidden>✏️ 畫一張</button>
+      <p id="notes-message" class="empty" hidden></p>
+      <ul id="notes-wall" class="wall"></ul>
     </main>
   </div>
+
+  <!-- 畫板 -->
+  <dialog id="pad" class="pad" aria-label="畫便條">
+    <div class="pad-bar">
+      <button id="pad-close" class="ghost" type="button">關閉</button>
+      <button id="pad-save" class="primary" type="button">貼上</button>
+    </div>
+    <svg id="pad-surface" class="ink pad-surface" viewBox="0 0 1000 1000" role="img" aria-label="畫圖的地方"></svg>
+    <p id="pad-error" class="error" role="alert"></p>
+    <div class="pad-tools">
+      <div id="pad-inks" class="swatches" role="group" aria-label="筆的顏色"></div>
+      <div id="pad-widths" class="swatches" role="group" aria-label="筆的粗細"></div>
+    </div>
+    <div class="pad-tools">
+      <div id="pad-papers" class="swatches" role="group" aria-label="紙的顏色"></div>
+      <div>
+        <button id="pad-undo" class="ghost" type="button">復原</button>
+        <button id="pad-clear" class="ghost" type="button">清空</button>
+      </div>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" hidden>
     <span id="toast-text"></span>

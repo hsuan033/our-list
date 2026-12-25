@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { createNotes } from './notes.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
@@ -7,6 +8,8 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 const ITEM_COLS = 'id,list_id,title,done,done_at,created_at';
 const DONE_TTL_MS = 24 * 60 * 60 * 1000; // 打勾後 24 小時隱藏（資料庫每小時也會清一次）
+
+const NOTES_TAB = 'notes'; // 便條分頁（不是資料庫裡的清單）
 
 const $ = (sel) => document.querySelector(sel);
 const state = {
@@ -17,6 +20,8 @@ const state = {
   started: false,
 };
 
+const notes = createNotes({ sb, toast, onChange: render });
+
 // ---------------------------------------------------------------- 登入 / 登出
 function showView(view) {
   $('#login-view').hidden = view !== 'login';
@@ -25,7 +30,7 @@ function showView(view) {
 
 sb.auth.onAuthStateChange((_event, session) => {
   // 官方建議不要在這個 callback 裡直接 await Supabase 呼叫
-  setTimeout(() => (session ? start() : stop()), 0);
+  setTimeout(() => (session ? start(session) : stop()), 0);
 });
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -48,16 +53,18 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 $('#logout').addEventListener('click', () => sb.auth.signOut());
 
-async function start() {
+async function start(session) {
   if (state.started) return;
   state.started = true;
   showView('app');
+  notes.start(session.user.id);
   await refresh();
   subscribe();
 }
 
 function stop() {
   state.started = false;
+  notes.stop();
   if (state.channel) sb.removeChannel(state.channel);
   state.channel = null;
   state.lists = [];
@@ -78,7 +85,7 @@ async function refresh() {
   }
   state.lists = lists.data;
   state.items = items.data;
-  if (!state.lists.some((l) => l.id === state.current)) selectList(state.lists[0]?.id);
+  if (state.current !== NOTES_TAB && !state.lists.some((l) => l.id === state.current)) selectList(state.lists[0]?.id);
   render();
 }
 
@@ -101,7 +108,9 @@ function subscribe() {
 
 // App 從背景回到前景時（手機很常發生）重新整理
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state.started) scheduleRefresh();
+  if (document.hidden || !state.started) return;
+  scheduleRefresh();
+  notes.scheduleRefresh();
 });
 
 // ---------------------------------------------------------------- 操作
@@ -204,6 +213,14 @@ function doneItems(listId = state.current) {
 function render() {
   renderTabs();
 
+  const showNotes = state.current === NOTES_TAB;
+  $('#lists-view').hidden = showNotes;
+  $('#notes-view').hidden = !showNotes;
+  if (showNotes) {
+    notes.render();
+    return;
+  }
+
   const open = openItems();
   const done = doneItems();
 
@@ -221,7 +238,7 @@ function render() {
 function renderTabs() {
   const nav = $('#tabs');
   nav.replaceChildren(
-    ...state.lists.map((list) => {
+    ...[...state.lists, { id: NOTES_TAB, name: '便條' }].map((list) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.role = 'tab';

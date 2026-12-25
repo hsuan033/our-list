@@ -271,6 +271,121 @@ input {
   padding: 40px 0;
 }
 
+/* ---------------------------------------------------------------- 手繪便條 */
+/* 紙和墨水的顏色在深色模式也一樣，兩個人看到的才會相同 */
+[data-paper="yellow"], [data-value="yellow"] { --paper: #fdeb9c; }
+[data-paper="pink"], [data-value="pink"] { --paper: #fbd0d3; }
+[data-paper="blue"], [data-value="blue"] { --paper: #cbe3f5; }
+[data-paper="green"], [data-value="green"] { --paper: #d3e9c0; }
+
+.ink {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.new-note { width: 100%; padding: 13px; margin-bottom: 24px; }
+
+.wall {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 26px 18px;
+}
+
+.note {
+  position: relative;
+  background: var(--paper);
+  color: #5c5348;
+  border-radius: 2px 2px 14px 2px;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
+  transform: rotate(var(--tilt));
+}
+
+/* 膠帶 */
+.note::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 30px);
+  width: 60px;
+  height: 20px;
+  background: rgba(217, 99, 76, 0.45);
+  transform: rotate(-3deg);
+}
+
+.note-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  font-size: 12px;
+}
+
+.note-del { width: 44px; height: 44px; }
+
+.pad {
+  width: min(100vw - 24px, 480px, 100dvh - 260px);
+  min-width: 288px;
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+}
+.pad::backdrop { background: rgba(0, 0, 0, 0.45); }
+
+.pad button { min-height: 44px; }
+.pad button:disabled { opacity: 0.4; cursor: default; }
+
+.pad-bar, .pad-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pad-bar { margin-bottom: 12px; }
+.pad-bar .primary { padding: 0 20px; }
+.pad .error { margin: 4px 0; }
+
+.pad-surface {
+  background: var(--paper);
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none; /* 手指是在畫圖，不是在捲動 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.swatches { display: flex; }
+
+.swatch {
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.swatch::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--swatch, var(--paper));
+  border: 1px solid rgba(128, 128, 128, 0.4);
+}
+.swatch[aria-pressed="true"]::before { outline: 2px solid var(--text); outline-offset: 3px; }
+.paper-swatch::before { border-radius: 5px; }
+.width-swatch { --swatch: var(--text); }
+.width-swatch[data-value="10"]::before { width: 9px; height: 9px; }
+.width-swatch[data-value="24"]::before { width: 18px; height: 18px; }
+
 /* ---------------------------------------------------------------- 提示訊息 */
 .toast {
   position: fixed;
