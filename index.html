@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>我們的清單</title>
+  <meta name="theme-color" content="#f6f2ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1a19" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="我們的清單">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- 登入 -->
+  <main id="login-view" class="login" hidden>
+    <div class="login-card">
+      <div class="logo" aria-hidden="true">✓</div>
+      <h1>我們的清單</h1>
+      <form id="login-form">
+        <label>Email
+          <input id="email" type="email" autocomplete="username" inputmode="email" required>
+        </label>
+        <label>密碼
+          <input id="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="primary">登入</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- 主畫面 -->
+  <div id="app-view" class="app" hidden>
+    <header class="top">
+      <h1>我們的清單</h1>
+      <button id="logout" class="ghost small" type="button">登出</button>
+    </header>
+
+    <nav id="tabs" class="tabs" role="tablist"></nav>
+
+    <form id="add-form" class="add" autocomplete="off">
+      <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="新增項目…" aria-label="新增項目">
+      <button type="submit" class="primary" aria-label="新增">＋</button>
+    </form>
+
+    <main class="lists">
+      <ul id="todo-items" class="items"></ul>
+      <p id="empty" class="empty" hidden>這份清單是空的 ✨</p>
+      <div id="done-section" hidden>
+        <div class="done-head">
+          <span id="done-label">已完成</span>
+          <button id="clear-done" class="ghost small" type="button">清除已完成</button>
+        </div>
+        <ul id="done-items" class="items done"></ul>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-action" type="button" hidden></button>
+  </div>
+</body>
+</html>
