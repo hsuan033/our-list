@@ -1,15 +1,16 @@
 // 我們的清單 — iPhone 主畫面 widget（Scriptable）
 // 顯示每份清單還沒打勾的項目，點 widget 打開網頁。
 //
-// ⚠️ 把下面 SECRET 的引號裡換成你的 widget 密碼（Supabase 的 app_secrets）。
-//    這份程式放在 GitHub 上的版本不含密碼，密碼只存在你的手機裡。
+// 不用改這份程式：第一次在 Scriptable 裡按 ▶︎ 時，會跳出視窗請你貼上
+// widget 密碼（Supabase 的 app_secrets），密碼存在 iPhone 的鑰匙圈裡，
+// 不會出現在程式碼或 GitHub 上。之後再按 ▶︎ 可以預覽或更換密碼。
 //
-// Widget 參數（長按 widget → 編輯小工具 → Parameter，可留空）：
+// Widget 參數（長按 widget → Edit Widget → Parameter，可留空）：
 //   留空      → 顯示所有清單
 //   shopping  → 只顯示購物清單
 //   todo      → 只顯示待辦事項
 
-const SECRET = 'PASTE_WIDGET_SECRET_HERE';
+const KEYCHAIN_KEY = 'our-list-widget-secret';
 
 const SUPABASE_URL = 'https://uyuyhrbdbhxxgyyaoxni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_5EKfyVW95-j55jsm5sCinA_aofNj7vo';
@@ -23,7 +24,47 @@ const color = (k) => Color.dynamic(new Color(LIGHT[k]), new Color(DARK[k]));
 const family = config.widgetFamily || 'medium';
 const onlySlug = (args.widgetParameter || '').trim();
 const MAX_ITEMS = { small: 0, medium: 5, large: 13, extraLarge: 13 }[family] ?? 5;
-const hasSecret = SECRET && SECRET !== 'PASTE_WIDGET_SECRET_HERE';
+
+// ------------------------------------------------------------------ 密碼
+function savedSecret() {
+  return Keychain.contains(KEYCHAIN_KEY) ? Keychain.get(KEYCHAIN_KEY) : '';
+}
+
+async function askForSecret(title) {
+  const a = new Alert();
+  a.title = title;
+  a.message = '把 Supabase 查到的 widget 密碼貼在下面。';
+  a.addTextField('widget 密碼', '');
+  a.addAction('儲存');
+  a.addCancelAction('取消');
+  if ((await a.present()) === -1) return savedSecret();
+  // 去掉不小心一起複製到的空白、換行或引號
+  const value = a.textFieldValue(0).replace(/[\s'"‘’“”]/g, '');
+  if (value) Keychain.set(KEYCHAIN_KEY, value);
+  return value || savedSecret();
+}
+
+async function appMenu() {
+  const a = new Alert();
+  a.title = '我們的清單 widget';
+  a.addAction('預覽 widget');
+  a.addAction('更換密碼');
+  a.addCancelAction('關閉');
+  return a.present();
+}
+
+let SECRET = savedSecret();
+let preview = true;
+if (!config.runsInWidget) {
+  if (!SECRET) {
+    SECRET = await askForSecret('第一次使用：貼上 widget 密碼');
+  } else {
+    const choice = await appMenu();
+    if (choice === -1) preview = false;
+    if (choice === 1) SECRET = await askForSecret('更換 widget 密碼');
+  }
+}
+const hasSecret = Boolean(SECRET);
 
 // ------------------------------------------------------------------ 讀資料
 async function load() {
@@ -114,7 +155,7 @@ function build(data) {
   w.addSpacer(8);
 
   if (!hasSecret) {
-    addText(w, '請打開 Scriptable，把 widget 密碼貼到程式最上面的 SECRET。', { size: 12, c: 'muted', lines: 4 });
+    addText(w, '請打開 Scriptable，按 ▶︎ 執行「我們的清單」並貼上 widget 密碼。', { size: 12, c: 'muted', lines: 4 });
     w.addSpacer();
     return w;
   }
@@ -159,20 +200,14 @@ function build(data) {
 }
 
 // ------------------------------------------------------------------ 執行
-const data = hasSecret ? await load() : { rows: [], fetchedAt: null, stale: false };
+const data = hasSecret && preview ? await load() : { rows: [], fetchedAt: null, stale: false };
 const widget = build(data);
 
 if (config.runsInWidget) {
   Script.setWidget(widget);
-} else {
-  if (!hasSecret) {
-    const a = new Alert();
-    a.title = '還沒貼上密碼';
-    a.message = '請把 widget 密碼貼到程式最上面的 SECRET 引號裡，再按一次 ▶︎。';
-    a.addAction('好');
-    await a.present();
-  }
+} else if (preview) {
   // 在 App 裡按 ▶︎ 時預覽
   await widget.presentMedium();
 }
 Script.complete();
+// （程式結尾）
