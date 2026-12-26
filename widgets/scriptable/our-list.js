@@ -23,7 +23,8 @@ const color = (k) => Color.dynamic(new Color(LIGHT[k]), new Color(DARK[k]));
 
 const family = config.widgetFamily || 'medium';
 const onlySlug = (args.widgetParameter || '').trim();
-const MAX_ITEMS = { small: 0, medium: 5, large: 13, extraLarge: 13 }[family] ?? 5;
+const SMALL_ROWS = 7; // 小 widget 總共放得下幾行（包含清單名稱）
+const MAX_ITEMS = { medium: 5, large: 13, extraLarge: 13 }[family] ?? 5;
 
 // ------------------------------------------------------------------ 密碼
 function savedSecret() {
@@ -138,12 +139,59 @@ function addColumn(parent, list, width) {
   col.addSpacer();
 }
 
+// 把有限的行數輪流分給每份清單，某份項目少時，剩下的行數給其他清單
+function shareRows(lists, rows) {
+  const shown = lists.map(() => 0);
+  while (rows > 0) {
+    const before = rows;
+    lists.forEach((list, i) => {
+      if (rows > 0 && shown[i] < list.items.length) {
+        shown[i] += 1;
+        rows -= 1;
+      }
+    });
+    if (rows === before) break; // 全部都顯示了
+  }
+  return shown;
+}
+
+// 小 widget：空間小，省掉標題列，直接列出項目。放不下的看清單名稱旁的總數。
+function buildSmall(w, allLists, data) {
+  w.setPadding(12, 14, 12, 12);
+  const lists = allLists.slice(0, 3);
+  const shown = shareRows(lists, SMALL_ROWS - lists.length);
+
+  lists.forEach((list, i) => {
+    if (i > 0) w.addSpacer(4);
+    const head = w.addStack();
+    head.centerAlignContent();
+    addText(head, list.name, { size: 12, bold: true });
+    head.addSpacer(4);
+    addText(head, String(list.items.length), { size: 12, bold: true, c: 'accent' });
+    head.addSpacer();
+    const time = i === 0 ? timeLabel(data.fetchedAt) : '';
+    if (time) addText(head, data.stale ? `⚠︎ ${time}` : time, { size: 9, c: 'muted' });
+
+    for (const title of list.items.slice(0, shown[i])) {
+      w.addSpacer(2);
+      addText(w, `○ ${title}`, { size: 12 });
+    }
+  });
+  w.addSpacer();
+}
+
 function build(data) {
   const w = new ListWidget();
   w.backgroundColor = color('bg');
   w.setPadding(14, 14, 14, 14);
   w.url = APP_URL;
   w.refreshAfterDate = new Date(Date.now() + REFRESH_MINUTES * 60 * 1000);
+
+  const lists = groupByList(data.rows);
+  if (family === 'small' && lists.length) {
+    buildSmall(w, lists, data);
+    return w;
+  }
 
   // 標題列
   const top = w.addStack();
@@ -160,24 +208,8 @@ function build(data) {
     return w;
   }
 
-  const lists = groupByList(data.rows);
-
   if (!lists.length) {
     addText(w, data.error ? '讀取失敗，稍後再試' : '清單都清空了 ✨', { size: 13, c: 'muted', lines: 2 });
-    w.addSpacer();
-    return w;
-  }
-
-  if (family === 'small') {
-    // 小 widget：只顯示每份清單還剩幾項
-    for (const list of lists.slice(0, 4)) {
-      const row = w.addStack();
-      row.centerAlignContent();
-      addText(row, list.name, { size: 14, bold: true });
-      row.addSpacer();
-      addText(row, String(list.items.length), { size: 20, bold: true, c: 'accent' });
-      w.addSpacer(6);
-    }
     w.addSpacer();
     return w;
   }
