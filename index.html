@@ -75,6 +75,10 @@
   <dialog id="pad" class="pad" aria-label="畫便條">
     <div class="pad-bar">
       <button id="pad-close" class="ghost" type="button">關閉</button>
+      <div>
+        <button id="pad-undo" class="ghost" type="button">復原</button>
+        <button id="pad-clear" class="ghost" type="button">清空</button>
+      </div>
       <button id="pad-save" class="primary" type="button">貼上</button>
     </div>
     <svg id="pad-surface" class="ink pad-surface" viewBox="0 0 1000 1000" role="img" aria-label="畫圖的地方"></svg>
@@ -83,13 +87,7 @@
       <div id="pad-inks" class="swatches" role="group" aria-label="筆的顏色"></div>
       <div id="pad-widths" class="swatches" role="group" aria-label="筆的粗細"></div>
     </div>
-    <div class="pad-tools">
-      <div id="pad-papers" class="swatches" role="group" aria-label="紙的顏色"></div>
-      <div>
-        <button id="pad-undo" class="ghost" type="button">復原</button>
-        <button id="pad-clear" class="ghost" type="button">清空</button>
-      </div>
-    </div>
+    <div id="pad-papers" class="swatches papers" role="group" aria-label="紙的顏色和主題"></div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden>

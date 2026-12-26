@@ -9,7 +9,7 @@
 --   [{ "c": "#2a2623", "w": 10, "p": [x, y, x, y, ...] }, ...]   座標範圍 0–1000
 create table if not exists public.notes (
   id          uuid primary key default gen_random_uuid(),
-  paper       text  not null default 'yellow' check (paper in ('yellow', 'pink', 'blue', 'green')),
+  paper       text  not null default 'yellow' check (paper in ('yellow', 'pink', 'blue', 'green', 'stage', 'bread', 'retro')),
   strokes     jsonb not null check (jsonb_typeof(strokes) = 'array' and char_length(strokes::text) <= 300000),
   created_by  uuid default auth.uid() references auth.users(id) on delete set null,
   created_at  timestamptz not null default now()

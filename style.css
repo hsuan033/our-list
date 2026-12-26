@@ -277,6 +277,10 @@ input {
 [data-paper="pink"], [data-value="pink"] { --paper: #fbd0d3; }
 [data-paper="blue"], [data-value="blue"] { --paper: #cbe3f5; }
 [data-paper="green"], [data-value="green"] { --paper: #d3e9c0; }
+/* 主題紙：外框是 frames.js 畫的，這裡只放底色 */
+[data-paper="stage"], [data-value="stage"] { --paper: #fbf1e8; }
+[data-paper="bread"], [data-value="bread"] { --paper: #fbf3e4; }
+[data-paper="retro"], [data-value="retro"] { --paper: #c0c0c0; }
 
 .ink {
   display: block;
@@ -318,6 +322,7 @@ input {
   background: rgba(217, 99, 76, 0.45);
   transform: rotate(-3deg);
 }
+.note[data-frame]::before { display: none; } /* 主題紙不貼膠帶 */
 
 .note-foot {
   display: flex;
@@ -364,6 +369,7 @@ input {
 }
 
 .swatches { display: flex; }
+.papers { flex-wrap: wrap; justify-content: center; }
 
 .swatch {
   width: 40px;

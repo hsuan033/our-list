@@ -1,10 +1,15 @@
 // 手繪便條：畫板 + 便條牆。筆畫存成座標，用 SVG 畫出來。
+import { FRAMES } from './frames.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const NOTE_COLS = 'id,paper,strokes,created_by,created_at';
 const MAX_NOTES = 100;
 const MAX_CHARS = 200000; // 資料庫上限是 300000（資料庫會多算空白）
 const MIN_STEP = 4; // 太近的點不記，省空間
-const PAPERS = { yellow: '黃色', pink: '粉紅色', blue: '藍色', green: '綠色' };
+const PAPERS = {
+  yellow: '黃色', pink: '粉紅色', blue: '藍色', green: '綠色',
+  ...Object.fromEntries(Object.entries(FRAMES).map(([key, f]) => [key, f.label])),
+};
 const INKS = { '#2a2623': '黑筆', '#d13f2c': '紅筆', '#2563b8': '藍筆', '#2f7d4a': '綠筆' };
 const WIDTHS = { 10: '細', 24: '粗' };
 
@@ -28,14 +33,57 @@ function strokePath(stroke) {
   return path;
 }
 
+// 主題紙的外框（一般的色紙沒有外框）
+function frameNodes(paper) {
+  const frame = FRAMES[paper];
+  if (!frame) return [];
+  return frame.shapes.map((s) => {
+    if (s.text) {
+      const t = document.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', s.x);
+      t.setAttribute('y', s.y);
+      t.setAttribute('font-size', s.size);
+      t.setAttribute('font-family', 'Tahoma, Verdana, sans-serif');
+      t.setAttribute('font-weight', s.bold ? '700' : '400');
+      t.setAttribute('dominant-baseline', 'hanging');
+      t.setAttribute('fill', s.fill);
+      t.textContent = s.text;
+      return t;
+    }
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', s.d);
+    path.setAttribute('fill', s.fill || 'none');
+    if (s.alpha != null) path.setAttribute('fill-opacity', s.alpha);
+    if (s.stroke) {
+      path.setAttribute('stroke', s.stroke);
+      path.setAttribute('stroke-width', s.w);
+    }
+    return path;
+  });
+}
+
 function noteSvg(note, label) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 1000 1000');
   svg.setAttribute('class', 'ink');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', label);
-  svg.append(...note.strokes.map(strokePath));
+  svg.append(...frameNodes(note.paper), ...note.strokes.map(strokePath));
   return svg;
+}
+
+// 選紙的小按鈕上放外框的縮圖
+const thumbs = {};
+function frameThumb(paper) {
+  if (!thumbs[paper]) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('xmlns', SVG_NS);
+    svg.setAttribute('viewBox', '0 0 1000 1000');
+    svg.append(...frameNodes(paper));
+    const markup = new XMLSerializer().serializeToString(svg);
+    thumbs[paper] = `center / cover url("data:image/svg+xml,${encodeURIComponent(markup)}")`;
+  }
+  return thumbs[paper];
 }
 
 // ---------------------------------------------------------------- 主程式
@@ -136,6 +184,7 @@ export function createNotes({ sb, toast, onChange }) {
     const li = document.createElement('li');
     li.className = 'note';
     li.dataset.paper = note.paper;
+    if (FRAMES[note.paper]) li.dataset.frame = '';
     li.style.setProperty('--tilt', `${(parseInt(note.id.slice(0, 2), 16) % 5) - 2}deg`);
 
     const who = note.created_by === userId ? '我' : '對方';
@@ -179,6 +228,7 @@ export function createNotes({ sb, toast, onChange }) {
         btn.setAttribute('aria-label', label);
         btn.setAttribute('aria-pressed', String(value === String(selected)));
         if (className === 'swatch ink-swatch') btn.style.setProperty('--swatch', value);
+        if (FRAMES[value]) btn.style.setProperty('--swatch', frameThumb(value));
         btn.addEventListener('click', () => {
           pick(value);
           renderTools();
@@ -192,7 +242,10 @@ export function createNotes({ sb, toast, onChange }) {
     surface.dataset.paper = draft.paper;
     choices($('#pad-inks'), INKS, ink, 'swatch ink-swatch', (v) => (ink = v));
     choices($('#pad-widths'), WIDTHS, width, 'swatch width-swatch', (v) => (width = Number(v)));
-    choices($('#pad-papers'), PAPERS, draft.paper, 'swatch paper-swatch', (v) => (draft.paper = v));
+    choices($('#pad-papers'), PAPERS, draft.paper, 'swatch paper-swatch', (v) => {
+      draft.paper = v;
+      redraw();
+    });
     updateButtons();
   }
 
@@ -205,7 +258,7 @@ export function createNotes({ sb, toast, onChange }) {
   }
 
   function redraw() {
-    surface.replaceChildren(...draft.strokes.map(strokePath));
+    surface.replaceChildren(...frameNodes(draft.paper), ...draft.strokes.map(strokePath));
     updateButtons();
   }
 
