@@ -7,11 +7,11 @@ const MAX_NOTES = 100;
 const MAX_CHARS = 200000; // 資料庫上限是 300000（資料庫會多算空白）
 const MIN_STEP = 4; // 太近的點不記，省空間
 const PAPERS = {
-  yellow: '黃色', pink: '粉紅色', blue: '藍色', green: '綠色',
+  yellow: 'Yellow', pink: 'Pink', blue: 'Blue', green: 'Green',
   ...Object.fromEntries(Object.entries(FRAMES).map(([key, f]) => [key, f.label])),
 };
-const INKS = { '#2a2623': '黑筆', '#d13f2c': '紅筆', '#2563b8': '藍筆', '#2f7d4a': '綠筆' };
-const WIDTHS = { 10: '細', 24: '粗' };
+const INKS = { '#2a2623': 'Black pen', '#d13f2c': 'Red pen', '#2563b8': 'Blue pen', '#2f7d4a': 'Green pen' };
+const WIDTHS = { 10: 'Thin', 24: 'Thick' };
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -108,7 +108,7 @@ export function createNotes({ sb, toast, onChange }) {
       const missing = error.code === 'PGRST205' || error.code === '42P01';
       if (missing) status = 'missing';
       else if (status !== 'ready') status = 'error';
-      else toast(`便條讀取失敗：${error.message}`);
+      else toast(`Couldn't load notes: ${error.message}`);
     } else {
       status = 'ready';
       notes = data;
@@ -154,13 +154,13 @@ export function createNotes({ sb, toast, onChange }) {
     onChange();
     const { error } = await sb.from('notes').delete().eq('id', note.id);
     if (error) {
-      toast(`刪除失敗：${error.message}`);
+      toast(`Couldn't delete: ${error.message}`);
       scheduleRefresh();
       return;
     }
-    toast('已撕掉便條', '復原', async () => {
+    toast('Note torn off', 'Undo', async () => {
       const { error: e } = await sb.from('notes').insert(note);
-      if (e) toast(`復原失敗：${e.message}`);
+      if (e) toast(`Couldn't undo: ${e.message}`);
       scheduleRefresh();
     });
   }
@@ -168,15 +168,15 @@ export function createNotes({ sb, toast, onChange }) {
   // ---- 便條牆
   function render() {
     const message = {
-      loading: '讀取中…',
-      missing: '便條還沒設定好：請先到 Supabase 執行 notes.sql',
-      error: '便條讀取失敗，請稍後再試',
-      ready: notes.length ? '' : '還沒有便條，畫一張給對方吧 ✏️',
+      loading: 'Loading…',
+      missing: 'Notes aren’t set up yet: run notes.sql in Supabase first',
+      error: 'Couldn’t load notes. Try again later.',
+      ready: notes.length ? '' : 'No notes yet. Draw one for your partner.',
     }[status];
     $('#notes-message').textContent = message;
     $('#notes-message').hidden = !message;
     $('#new-note').hidden = status !== 'ready';
-    $('#new-note').textContent = draft.strokes.length ? '✏️ 繼續畫' : '✏️ 畫一張';
+    $('#new-note').textContent = draft.strokes.length ? 'Keep drawing' : 'Draw a note';
     $('#notes-wall').replaceChildren(...notes.map(noteCard));
   }
 
@@ -186,25 +186,33 @@ export function createNotes({ sb, toast, onChange }) {
     li.dataset.paper = note.paper;
     if (FRAMES[note.paper]) li.dataset.frame = '';
     li.style.setProperty('--tilt', `${(parseInt(note.id.slice(0, 2), 16) % 5) - 2}deg`);
+    if (FRAMES[note.paper]) li.style.setProperty('--foot', FRAMES[note.paper].foot);
 
-    const who = note.created_by === userId ? '我' : '對方';
-    const when = new Date(note.created_at).toLocaleString('zh-TW', {
-      month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+    const mine = note.created_by === userId;
+    const who = mine ? 'Me' : 'Partner';
+    // 英式寫法：日在前、月份用縮寫，例如 27 Dec, 02:20
+    const when = new Date(note.created_at).toLocaleString('en-GB', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
     });
 
     const foot = document.createElement('div');
     foot.className = 'note-foot';
+    // 誰寫的用頭像表示：我的是粉紅色，partner 的是藍綠色
+    const avatar = document.createElement('img');
+    avatar.className = 'note-avatar';
+    avatar.src = mine ? 'icons/me.svg' : 'icons/partner.svg';
+    avatar.alt = who;
     const text = document.createElement('span');
-    text.textContent = `${who}・${when}`;
+    text.textContent = when;
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'note-del';
     del.textContent = '✕';
-    del.setAttribute('aria-label', `撕掉${who} ${when} 的便條`);
+    del.setAttribute('aria-label', `Tear off ${mine ? 'my' : 'partner’s'} note from ${when}`);
     del.addEventListener('click', () => remove(note));
-    foot.append(text, del);
+    foot.append(avatar, text);
 
-    li.append(noteSvg(note, `${who}畫的便條`), foot);
+    li.append(noteSvg(note, mine ? 'Note I drew' : 'Note my partner drew'), foot, del);
     return li;
   }
 
@@ -228,6 +236,7 @@ export function createNotes({ sb, toast, onChange }) {
         btn.setAttribute('aria-label', label);
         btn.setAttribute('aria-pressed', String(value === String(selected)));
         if (className === 'swatch ink-swatch') btn.style.setProperty('--swatch', value);
+        if (className === 'swatch width-swatch') btn.style.setProperty('--swatch', ink); // 粗細用現在的筆色
         if (FRAMES[value]) btn.style.setProperty('--swatch', frameThumb(value));
         btn.addEventListener('click', () => {
           pick(value);
@@ -239,7 +248,12 @@ export function createNotes({ sb, toast, onChange }) {
   }
 
   function renderTools() {
-    surface.dataset.paper = draft.paper;
+    const note = $('#pad-note');
+    note.dataset.paper = draft.paper;
+    if (FRAMES[draft.paper]) note.dataset.frame = '';
+    else delete note.dataset.frame; // 主題紙不貼膠帶，跟牆上一樣
+    if (FRAMES[draft.paper]) note.style.setProperty('--foot', FRAMES[draft.paper].foot);
+    else note.style.removeProperty('--foot');
     choices($('#pad-inks'), INKS, ink, 'swatch ink-swatch', (v) => (ink = v));
     choices($('#pad-widths'), WIDTHS, width, 'swatch width-swatch', (v) => (width = Number(v)));
     choices($('#pad-papers'), PAPERS, draft.paper, 'swatch paper-swatch', (v) => {
@@ -252,9 +266,8 @@ export function createNotes({ sb, toast, onChange }) {
   function updateButtons() {
     const empty = draft.strokes.length === 0;
     $('#pad-undo').disabled = empty || saving;
-    $('#pad-clear').disabled = empty || saving;
     $('#pad-save').disabled = empty || saving;
-    $('#pad-save').textContent = saving ? '貼上中…' : '貼上';
+    $('#pad-save').textContent = saving ? 'Posting…' : 'Post';
   }
 
   function redraw() {
@@ -262,11 +275,15 @@ export function createNotes({ sb, toast, onChange }) {
     updateButtons();
   }
 
+  // 畫的地方跟牆上一樣：SVG 是長方形，畫只放在中間的正方形裡
   function addPoint(e) {
     const r = surface.getBoundingClientRect();
-    const at = (v, start, size) => Math.round(Math.min(1, Math.max(0, (v - start) / size)) * 1000);
-    const x = at(e.clientX, r.left, r.width);
-    const y = at(e.clientY, r.top, r.height);
+    const side = Math.min(r.width, r.height);
+    const left = r.left + (r.width - side) / 2;
+    const top = r.top + (r.height - side) / 2;
+    const at = (v, start) => Math.round(Math.min(1, Math.max(0, (v - start) / side)) * 1000);
+    const x = at(e.clientX, left);
+    const y = at(e.clientY, top);
     const p = live.stroke.p;
     if (p.length && Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < MIN_STEP) return;
     p.push(x, y);
@@ -298,11 +315,35 @@ export function createNotes({ sb, toast, onChange }) {
   surface.addEventListener('pointerup', endStroke);
   surface.addEventListener('pointercancel', endStroke);
 
+  // 畫板裡的便條排成跟牆上一樣寬，再整張放大到畫板的大小：
+  // 膠帶、✕、底部的頭像和日期都在一樣的位置，畫多大貼上去就多大
+  function wallNoteWidth() {
+    const wall = $('#notes-wall');
+    const cs = getComputedStyle(wall);
+    const inner = wall.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const w = (inner - parseFloat(cs.columnGap || 0)) / 2;
+    return w > 0 ? w : 160;
+  }
+  function fitNote() {
+    const w = wallNoteWidth();
+    const stage = $('#pad-stage').clientWidth;
+    const note = $('#pad-note');
+    note.style.setProperty('--note-w', `${w}px`);
+    note.style.setProperty('--note-scale', String(stage / w));
+  }
+  window.addEventListener('resize', () => pad.open && fitNote());
+
   $('#new-note').addEventListener('click', () => {
     $('#pad-error').textContent = '';
+    $('#pad-date').textContent = new Date().toLocaleString('en-GB', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+    const w = wallNoteWidth(); // 牆還看得到的時候先量
     renderTools();
     redraw();
     pad.showModal();
+    $('#pad-note').style.setProperty('--note-w', `${w}px`);
+    fitNote();
   });
 
   // 關掉時保留還沒貼上的畫，下次可以繼續
@@ -317,17 +358,12 @@ export function createNotes({ sb, toast, onChange }) {
     redraw();
   });
 
-  $('#pad-clear').addEventListener('click', () => {
-    draft.strokes = [];
-    redraw();
-  });
-
   $('#pad-save').addEventListener('click', async () => {
     const sent = draft;
     const fail = (msg) => ($('#pad-error').textContent = msg);
     fail('');
     if (JSON.stringify(sent.strokes).length > MAX_CHARS) {
-      fail('這張畫太多筆了，請復原幾筆再貼上');
+      fail('This drawing has too many strokes. Undo a few, then post.');
       return;
     }
     saving = true;
@@ -339,7 +375,7 @@ export function createNotes({ sb, toast, onChange }) {
     if (draft !== sent) return; // 等待時登出了
     // 23505 = 上次其實已經存進去了，只是沒收到回應
     if (error && error.code !== '23505') {
-      fail(`貼上失敗：${error.message}`);
+      fail(`Couldn't post: ${error.message}`);
       updateButtons();
       return;
     }

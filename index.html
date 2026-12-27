@@ -1,93 +1,108 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>我們的清單</title>
-  <meta name="theme-color" content="#f6f2ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1b1a19" media="(prefers-color-scheme: dark)">
+  <title>Our little life</title>
+  <meta name="theme-color" content="#b5dcf6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17233b" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="我們的清單">
+  <meta name="apple-mobile-web-app-title" content="Our little life">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- 登入 -->
+  <!-- Login -->
   <main id="login-view" class="login" hidden>
     <div class="login-card">
       <div class="logo" aria-hidden="true">✓</div>
-      <h1>我們的清單</h1>
+      <h1>Our little life</h1>
       <form id="login-form">
         <label>Email
           <input id="email" type="email" autocomplete="username" inputmode="email" required>
         </label>
-        <label>密碼
+        <label>Password
           <input id="password" type="password" autocomplete="current-password" required>
         </label>
-        <button type="submit" class="primary">登入</button>
+        <button type="submit" class="primary">Log in</button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
     </div>
   </main>
 
-  <!-- 主畫面 -->
+  <!-- Main screen -->
   <div id="app-view" class="app" hidden>
     <header class="top">
-      <h1>我們的清單</h1>
-      <button id="logout" class="ghost small" type="button">登出</button>
+      <h1>Our little life</h1>
     </header>
 
     <nav id="tabs" class="tabs" role="tablist"></nav>
 
-    <div id="lists-view">
-      <form id="add-form" class="add" autocomplete="off">
-        <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="新增項目…" aria-label="新增項目">
-        <button type="submit" class="primary" aria-label="新增">＋</button>
-      </form>
-
-      <main class="lists">
-        <ul id="todo-items" class="items"></ul>
-        <p id="empty" class="empty" hidden>這份清單是空的 ✨</p>
-        <div id="done-section" hidden>
-          <div class="done-head">
-            <span id="done-label">已完成</span>
-            <button id="clear-done" class="ghost small" type="button">清除已完成</button>
+    <!-- 分頁下面那張圓角的「文件」：清單或便條牆都放在裡面 -->
+    <div class="sheet">
+      <div id="lists-view" class="sheet-scroll">
+        <main class="lists">
+          <ul id="todo-items" class="items"></ul>
+          <div id="empty" class="empty" hidden>
+            <strong>Nothing here yet</strong>
+            <span>Add your first item below.</span>
           </div>
-          <ul id="done-items" class="items done"></ul>
+          <form id="add-form" class="add" autocomplete="off">
+            <input id="add-input" type="text" maxlength="200" enterkeyhint="done" placeholder="I want to…" aria-label="Add an item">
+            <button id="add-button" class="add-button" type="submit" aria-label="Add" disabled>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </form>
+        </main>
+      </div>
+
+      <!-- Hand-drawn notes -->
+      <main id="notes-view" class="sheet-scroll" hidden>
+        <p id="notes-message" class="empty" hidden></p>
+        <ul id="notes-wall" class="wall"></ul>
+        <div class="bottom-bar">
+          <button id="new-note" class="primary new-note" type="button" hidden>Draw a note</button>
         </div>
       </main>
     </div>
-
-    <!-- 手繪便條 -->
-    <main id="notes-view" hidden>
-      <button id="new-note" class="primary new-note" type="button" hidden>✏️ 畫一張</button>
-      <p id="notes-message" class="empty" hidden></p>
-      <ul id="notes-wall" class="wall"></ul>
-    </main>
   </div>
 
-  <!-- 畫板 -->
-  <dialog id="pad" class="pad" aria-label="畫便條">
+  <!-- Drawing pad -->
+  <dialog id="pad" class="pad" aria-label="Draw a note">
     <div class="pad-bar">
-      <button id="pad-close" class="ghost" type="button">關閉</button>
-      <div>
-        <button id="pad-undo" class="ghost" type="button">復原</button>
-        <button id="pad-clear" class="ghost" type="button">清空</button>
+      <button id="pad-close" class="ghost" type="button">Close</button>
+    </div>
+    <!-- 先挑紙（真的寫便利貼也是先挑一張紙） -->
+    <div id="pad-papers" class="swatches papers" role="group" aria-label="Paper color and theme"></div>
+    <!-- 畫板就是牆上那張便條放大：一樣有膠帶、底部的頭像和日期（✕ 是貼上去之後才有的，畫的時候不顯示） -->
+    <div id="pad-stage" class="pad-stage">
+      <div id="pad-note" class="note pad-note">
+        <svg id="pad-surface" class="ink pad-surface" viewBox="0 0 1000 1000" role="img" aria-label="Drawing area"></svg>
+        <div class="note-foot">
+          <img class="note-avatar" src="icons/me.svg" alt="Me">
+          <span id="pad-date"></span>
+        </div>
       </div>
-      <button id="pad-save" class="primary" type="button">貼上</button>
     </div>
-    <svg id="pad-surface" class="ink pad-surface" viewBox="0 0 1000 1000" role="img" aria-label="畫圖的地方"></svg>
     <p id="pad-error" class="error" role="alert"></p>
+    <!-- 畫的時候用的工具都在拇指旁邊：筆色、粗細、復原 -->
     <div class="pad-tools">
-      <div id="pad-inks" class="swatches" role="group" aria-label="筆的顏色"></div>
-      <div id="pad-widths" class="swatches" role="group" aria-label="筆的粗細"></div>
+      <div id="pad-inks" class="swatches" role="group" aria-label="Pen color"></div>
+      <span class="pad-divider" aria-hidden="true"></span>
+      <div id="pad-widths" class="swatches" role="group" aria-label="Pen width"></div>
+      <button id="pad-undo" class="ghost icon-button" type="button" aria-label="Undo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      </button>
     </div>
-    <div id="pad-papers" class="swatches papers" role="group" aria-label="紙的顏色和主題"></div>
+    <button id="pad-save" class="primary pad-post" type="button">Post</button>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden>

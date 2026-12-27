@@ -1,15 +1,29 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { createNotes } from './notes.js';
+import { createDemoClient } from './demo.js';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true },
-});
+// 網址加 ?demo：不用登入，用假資料展示（見 demo.js）
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+const sb = DEMO
+  ? createDemoClient()
+  : createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true },
+    });
 
 const ITEM_COLS = 'id,list_id,title,done,done_at,created_at';
 const DONE_TTL_MS = 24 * 60 * 60 * 1000; // 打勾後 24 小時隱藏（資料庫每小時也會清一次）
 
 const NOTES_TAB = 'notes'; // 便條分頁（不是資料庫裡的清單）
+
+// 每個分頁的顏色（style.css 的 data-tint）：便條是米白紙，清單照順序輪流用粉、綠、黃、紫、薄荷
+const LIST_TINTS = ['pink', 'green', 'yellow', 'lavender', 'mint'];
+function tintOf(id) {
+  if (id === NOTES_TAB) return 'paper';
+  const i = state.lists.findIndex((l) => l.id === id);
+  return i < 0 ? 'paper' : LIST_TINTS[i % LIST_TINTS.length];
+}
 
 const $ = (sel) => document.querySelector(sel);
 const state = {
@@ -26,6 +40,7 @@ const notes = createNotes({ sb, toast, onChange: render });
 function showView(view) {
   $('#login-view').hidden = view !== 'login';
   $('#app-view').hidden = view !== 'app';
+  if (view !== 'app') delete document.documentElement.dataset.tint; // 登入頁整頁是天空藍
 }
 
 sb.auth.onAuthStateChange((_event, session) => {
@@ -45,13 +60,12 @@ $('#login-form').addEventListener('submit', async (e) => {
   btn.disabled = false;
   if (error) {
     $('#login-error').textContent =
-      error.message === 'Invalid login credentials' ? 'Email 或密碼錯誤' : `登入失敗：${error.message}`;
+      error.message === 'Invalid login credentials' ? 'Wrong email or password' : `Couldn't log in: ${error.message}`;
   } else {
     $('#password').value = '';
   }
 });
 
-$('#logout').addEventListener('click', () => sb.auth.signOut());
 
 async function start(session) {
   if (state.started) return;
@@ -60,6 +74,7 @@ async function start(session) {
   notes.start(session.user.id);
   await refresh();
   subscribe();
+  if (DEMO) toast('Demo mode: sample data, nothing is saved');
 }
 
 function stop() {
@@ -80,12 +95,13 @@ async function refresh() {
   ]);
   const error = lists.error || items.error;
   if (error) {
-    toast(`讀取失敗：${error.message}`);
+    toast(`Couldn't load: ${error.message}`);
     return;
   }
   state.lists = lists.data;
   state.items = items.data;
-  if (state.current !== NOTES_TAB && !state.lists.some((l) => l.id === state.current)) selectList(state.lists[0]?.id);
+  // 便條是第一個分頁，所以沒選過或清單不見時就打開便條
+  if (state.current !== NOTES_TAB && !state.lists.some((l) => l.id === state.current)) selectList(NOTES_TAB);
   render();
 }
 
@@ -134,7 +150,7 @@ async function addItem(title) {
   if (error) {
     state.items = state.items.filter((i) => i !== item);
     render();
-    toast(`新增失敗：${error.message}`);
+    toast(`Couldn't add: ${error.message}`);
   }
 }
 
@@ -145,7 +161,7 @@ async function toggleItem(item) {
   render();
   const { error } = await sb.from('items').update({ done }).eq('id', item.id);
   if (error) {
-    toast(`更新失敗：${error.message}`);
+    toast(`Couldn't update: ${error.message}`);
     scheduleRefresh();
   }
 }
@@ -155,26 +171,16 @@ async function deleteItem(item) {
   render();
   const { error } = await sb.from('items').delete().eq('id', item.id);
   if (error) {
-    toast(`刪除失敗：${error.message}`);
+    toast(`Couldn't delete: ${error.message}`);
     scheduleRefresh();
     return;
   }
-  toast(`已刪除「${item.title}」`, '復原', async () => {
+  toast(`Deleted “${item.title}”`, 'Undo', async () => {
     const { id, list_id, title, done, created_at } = item;
     const { error: e } = await sb.from('items').insert({ id, list_id, title, done, created_at });
-    if (e) toast(`復原失敗：${e.message}`);
+    if (e) toast(`Couldn't undo: ${e.message}`);
     scheduleRefresh();
   });
-}
-
-async function clearDone() {
-  const ids = doneItems().map((i) => i.id);
-  if (!ids.length) return;
-  state.items = state.items.filter((i) => !ids.includes(i.id));
-  render();
-  const { error } = await sb.from('items').delete().in('id', ids);
-  if (error) toast(`清除失敗：${error.message}`);
-  scheduleRefresh();
 }
 
 $('#add-form').addEventListener('submit', (e) => {
@@ -183,6 +189,7 @@ $('#add-form').addEventListener('submit', (e) => {
   const title = input.value.trim();
   if (!title || !state.current) return;
   input.value = '';
+  $('#add-button').disabled = true;
   addItem(title);
   input.focus();
 });
@@ -192,7 +199,10 @@ $('#add-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
 });
 
-$('#clear-done').addEventListener('click', clearDone);
+// 還沒輸入文字前「+」不能按
+$('#add-input').addEventListener('input', (e) => {
+  $('#add-button').disabled = !e.target.value.trim();
+});
 
 // ---------------------------------------------------------------- 畫面
 function itemsOf(listId) {
@@ -207,11 +217,12 @@ function doneItems(listId = state.current) {
   const cutoff = Date.now() - DONE_TTL_MS;
   return itemsOf(listId)
     .filter((i) => i.done && (!i.done_at || Date.parse(i.done_at) > cutoff))
-    .sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
+    .sort((a, b) => (a.done_at || '').localeCompare(b.done_at || '')); // 剛打勾的排在最後
 }
 
 function render() {
   renderTabs();
+  document.documentElement.dataset.tint = tintOf(state.current);
 
   const showNotes = state.current === NOTES_TAB;
   $('#lists-view').hidden = showNotes;
@@ -224,36 +235,24 @@ function render() {
   const open = openItems();
   const done = doneItems();
 
-  fillList($('#todo-items'), open);
-  fillList($('#done-items'), done);
+  // 打勾的項目留在同一個清單，只是排到最後、顏色淡掉
+  fillList($('#todo-items'), [...open, ...done]);
 
   $('#empty').hidden = open.length > 0 || done.length > 0;
-  $('#done-section').hidden = done.length === 0;
-  $('#done-label').textContent = `已完成（${done.length}）`;
-
-  const list = state.lists.find((l) => l.id === state.current);
-  $('#add-input').placeholder = list ? `新增到${list.name}…` : '新增項目…';
 }
 
 function renderTabs() {
   const nav = $('#tabs');
   nav.replaceChildren(
-    ...[...state.lists, { id: NOTES_TAB, name: '便條' }].map((list) => {
+    ...[{ id: NOTES_TAB, name: 'Sticky notes' }, ...state.lists].map((list, i, all) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.role = 'tab';
       btn.className = 'tab';
+      btn.dataset.tint = tintOf(list.id);
+      btn.style.zIndex = String(all.length - i); // 像資料夾標籤：左邊的壓在右邊上面
       btn.setAttribute('aria-selected', String(list.id === state.current));
-      const count = openItems(list.id).length;
-      const name = document.createElement('span');
-      name.textContent = list.name;
-      btn.append(name);
-      if (count) {
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = count;
-        btn.append(badge);
-      }
+      btn.textContent = list.name;
       btn.addEventListener('click', () => {
         selectList(list.id);
         render();
@@ -263,11 +262,15 @@ function renderTabs() {
   );
 }
 
+const X_ICON =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" ' +
+  'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
 function fillList(ul, items) {
   ul.replaceChildren(
     ...items.map((item) => {
       const li = document.createElement('li');
-      li.className = 'item';
+      li.className = item.done ? 'item is-done' : 'item';
 
       const label = document.createElement('label');
       const box = document.createElement('input');
@@ -282,8 +285,8 @@ function fillList(ul, items) {
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'del';
-      del.setAttribute('aria-label', `刪除「${item.title}」`);
-      del.textContent = '✕';
+      del.setAttribute('aria-label', `Delete “${item.title}”`);
+      del.innerHTML = X_ICON;
       del.addEventListener('click', () => deleteItem(item));
 
       li.append(label, del);

@@ -108,9 +108,9 @@ const FRAMES = (() => {
   ];
 
   return {
-    stage: { label: '舞台', bg: '#fbf1e8', foot: '#2a1f1c', shapes: stage },
-    bread: { label: '吐司', bg: '#fbf3e4', foot: '#4b3222', shapes: bread },
-    retro: { label: '復古視窗', bg: '#c0c0c0', foot: '#0a0a0a', shapes: retro },
+    stage: { label: 'Stage', bg: '#fbf1e8', foot: '#2a1f1c', shapes: stage },
+    bread: { label: 'Toast', bg: '#fbf3e4', foot: '#4b3222', shapes: bread },
+    retro: { label: 'Retro window', bg: '#c0c0c0', foot: '#0a0a0a', shapes: retro },
   };
 })();
 // ---- FRAMES 結束

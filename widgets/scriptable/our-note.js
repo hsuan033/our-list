@@ -124,9 +124,9 @@ const FRAMES = (() => {
   ];
 
   return {
-    stage: { label: '舞台', bg: '#fbf1e8', foot: '#2a1f1c', shapes: stage },
-    bread: { label: '吐司', bg: '#fbf3e4', foot: '#4b3222', shapes: bread },
-    retro: { label: '復古視窗', bg: '#c0c0c0', foot: '#0a0a0a', shapes: retro },
+    stage: { label: 'Stage', bg: '#fbf1e8', foot: '#2a1f1c', shapes: stage },
+    bread: { label: 'Toast', bg: '#fbf3e4', foot: '#4b3222', shapes: bread },
+    retro: { label: 'Retro window', bg: '#c0c0c0', foot: '#0a0a0a', shapes: retro },
   };
 })();
 // ---- FRAMES 結束
@@ -142,11 +142,11 @@ function savedSecret() {
 
 async function askForSecret() {
   const a = new Alert();
-  a.title = '貼上 widget 密碼';
-  a.message = '把 Supabase 查到的 widget 密碼貼在下面。';
-  a.addTextField('widget 密碼', '');
-  a.addAction('儲存');
-  a.addCancelAction('取消');
+  a.title = 'Paste the widget secret';
+  a.message = 'Paste the widget secret from Supabase below.';
+  a.addTextField('Widget secret', '');
+  a.addAction('Save');
+  a.addCancelAction('Cancel');
   if ((await a.present()) === -1) return '';
   // 去掉不小心一起複製到的空白、換行或引號
   const value = a.textFieldValue(0).replace(/[\s'"‘’“”]/g, '');
@@ -167,20 +167,20 @@ async function load(secret) {
     const rows = await req.loadJSON();
     if (!Array.isArray(rows)) {
       if (rows && rows.code === 'PGRST202') {
-        return { note: null, message: '請先到 Supabase 執行 widget-note.sql' };
+        return { note: null, message: 'Run widget-note.sql in Supabase first' };
       }
-      throw new Error((rows && rows.message) || '回應格式不對');
+      throw new Error((rows && rows.message) || 'Unexpected response');
     }
     const note = rows[0] || null;
     fm.writeString(cachePath, JSON.stringify({ note }));
-    return { note, message: '還沒有便條\n點一下去畫一張' };
+    return { note, message: 'No notes yet\nTap to draw one' };
   } catch (e) {
     // 沒網路時顯示上一次的便條
     if (fm.fileExists(cachePath)) {
       const { note } = JSON.parse(fm.readString(cachePath));
       if (note) return { note, stale: true };
     }
-    return { note: null, message: '讀取失敗，稍後再試' };
+    return { note: null, message: 'Couldn’t load. Try again later.' };
   }
 }
 
@@ -313,7 +313,7 @@ let secret = savedSecret();
 if (!secret && !config.runsInWidget) secret = await askForSecret();
 
 const widget = build(
-  secret ? await load(secret) : { note: null, message: '請打開 Scriptable，按 ▶︎ 執行「我們的便條」並貼上密碼' },
+  secret ? await load(secret) : { note: null, message: 'Open Scriptable, run this script with ▶︎, and paste the secret' },
 );
 
 if (config.runsInWidget) {

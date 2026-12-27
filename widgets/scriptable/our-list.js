@@ -34,10 +34,10 @@ function savedSecret() {
 async function askForSecret(title) {
   const a = new Alert();
   a.title = title;
-  a.message = '把 Supabase 查到的 widget 密碼貼在下面。';
-  a.addTextField('widget 密碼', '');
-  a.addAction('儲存');
-  a.addCancelAction('取消');
+  a.message = 'Paste the widget secret from Supabase below.';
+  a.addTextField('Widget secret', '');
+  a.addAction('Save');
+  a.addCancelAction('Cancel');
   if ((await a.present()) === -1) return savedSecret();
   // 去掉不小心一起複製到的空白、換行或引號
   const value = a.textFieldValue(0).replace(/[\s'"‘’“”]/g, '');
@@ -47,10 +47,10 @@ async function askForSecret(title) {
 
 async function appMenu() {
   const a = new Alert();
-  a.title = '我們的清單 widget';
-  a.addAction('預覽 widget');
-  a.addAction('更換密碼');
-  a.addCancelAction('關閉');
+  a.title = 'Our little life widget';
+  a.addAction('Preview widget');
+  a.addAction('Change secret');
+  a.addCancelAction('Close');
   return a.present();
 }
 
@@ -58,11 +58,11 @@ let SECRET = savedSecret();
 let preview = true;
 if (!config.runsInWidget) {
   if (!SECRET) {
-    SECRET = await askForSecret('第一次使用：貼上 widget 密碼');
+    SECRET = await askForSecret('First run: paste the widget secret');
   } else {
     const choice = await appMenu();
     if (choice === -1) preview = false;
-    if (choice === 1) SECRET = await askForSecret('更換 widget 密碼');
+    if (choice === 1) SECRET = await askForSecret('Change the widget secret');
   }
 }
 const hasSecret = Boolean(SECRET);
@@ -78,7 +78,7 @@ async function load() {
     req.headers = { apikey: SUPABASE_KEY };
     req.timeoutInterval = 10;
     const rows = await req.loadJSON();
-    if (!Array.isArray(rows)) throw new Error((rows && rows.message) || '回應格式不對');
+    if (!Array.isArray(rows)) throw new Error((rows && rows.message) || 'Unexpected response');
     const data = { rows, fetchedAt: Date.now() };
     fm.writeString(cachePath, JSON.stringify(data));
     return { ...data, stale: false };
@@ -135,7 +135,7 @@ function addColumn(parent, list, width) {
     col.addSpacer(3);
   }
   const more = list.items.length - shown.length;
-  if (more > 0) addText(col, `還有 ${more} 項…`, { size: 11, c: 'muted' });
+  if (more > 0) addText(col, `${more} more…`, { size: 11, c: 'muted' });
   col.addSpacer();
 }
 
@@ -196,20 +196,20 @@ function build(data) {
   // 標題列
   const top = w.addStack();
   top.centerAlignContent();
-  addText(top, family === 'small' ? '清單' : '我們的清單', { size: 12, bold: true, c: 'accent' });
+  addText(top, family === 'small' ? 'Lists' : 'Our little life', { size: 12, bold: true, c: 'accent' });
   top.addSpacer();
   const time = timeLabel(data.fetchedAt);
   if (time) addText(top, data.stale ? `⚠︎ ${time}` : time, { size: 10, c: 'muted' });
   w.addSpacer(8);
 
   if (!hasSecret) {
-    addText(w, '請打開 Scriptable，按 ▶︎ 執行「我們的清單」並貼上 widget 密碼。', { size: 12, c: 'muted', lines: 4 });
+    addText(w, 'Open Scriptable, run this script with ▶︎, and paste the widget secret.', { size: 12, c: 'muted', lines: 4 });
     w.addSpacer();
     return w;
   }
 
   if (!lists.length) {
-    addText(w, data.error ? '讀取失敗，稍後再試' : '清單都清空了 ✨', { size: 13, c: 'muted', lines: 2 });
+    addText(w, data.error ? 'Couldn’t load. Try again later.' : 'All clear', { size: 13, c: 'muted', lines: 2 });
     w.addSpacer();
     return w;
   }
