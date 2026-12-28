@@ -8,7 +8,7 @@ const MAX_CHARS = 200000; // 資料庫上限是 300000（資料庫會多算空�
 const MIN_STEP = 4; // 太近的點不記，省空間
 const PAPERS = {
   yellow: 'Yellow', pink: 'Pink', blue: 'Blue', green: 'Green',
-  ...Object.fromEntries(Object.entries(FRAMES).map(([key, f]) => [key, f.label])),
+  ...Object.fromEntries(Object.entries(FRAMES).filter(([, f]) => !f.retired).map(([key, f]) => [key, f.label])),
 };
 const INKS = { '#2a2623': 'Black pen', '#d13f2c': 'Red pen', '#2563b8': 'Blue pen', '#2f7d4a': 'Green pen' };
 const WIDTHS = { 10: 'Thin', 24: 'Thick' };
