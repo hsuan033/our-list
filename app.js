@@ -67,6 +67,15 @@ $('#login-form').addEventListener('submit', async (e) => {
 });
 
 
+$('#logout').addEventListener('click', async () => {
+  if (DEMO) {
+    toast('Demo mode: there is no account to log out of');
+    return;
+  }
+  const { error } = await sb.auth.signOut(); // 成功後 onAuthStateChange 會回到登入頁
+  if (error) toast(`Couldn't log out: ${error.message}`);
+});
+
 async function start(session) {
   if (state.started) return;
   state.started = true;

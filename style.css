@@ -216,10 +216,21 @@ input {
   padding: 0; /* 文件左右和底部都貼齊螢幕，只有上面兩個角是圓的 */
 }
 
+/* 標題靠左、Log out 靠右，左右對齊文件的內容 */
 .top {
   flex: none;
-  padding: calc(env(safe-area-inset-top) + 24px) 0 20px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 16px) 18px calc(env(safe-area-inset-left) + 20px);
+}
+.logout {
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .top h1 {
@@ -599,13 +610,10 @@ input {
   height: 36px;
   color: var(--foot, #5c5348);
 }
-/* 復古視窗右上角本來就畫了一個 ✕：直接用它當撕掉的按鈕，不再疊一個 */
+/* 復古視窗：✕ 放在白色畫布的右上角（畫布從 14.8% 開始、右邊在 97% 結束） */
 .note[data-paper="retro"] .note-del {
-  top: 0.8%;
-  right: 0.8%;
-  width: 11%;
-  height: 8%;
-  color: transparent;
+  top: calc(15.7% + 2px);
+  right: calc(3.5% + 2px);
 }
 
 .pad {
@@ -748,7 +756,7 @@ input {
   align-items: center;
   gap: 16px;
   padding: 12px 20px;
-  border-radius: var(--r-pill);
+  border-radius: 16px;
   background: var(--toast-bg);
   color: var(--toast-fg, #ffffff);
   border: 1px solid rgba(255, 255, 255, 0.7); /* 浮在粉彩紙上時有一圈亮邊 */
