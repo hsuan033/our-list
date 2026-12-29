@@ -12,11 +12,23 @@ const PAPERS = {
 };
 const INKS = { '#2a2623': 'Black pen', '#d13f2c': 'Red pen', '#2563b8': 'Blue pen', '#2f7d4a': 'Green pen' };
 const WIDTHS = { 10: 'Thin', 24: 'Thick' };
+// 能畫的地方是便條中間的長方形，四周留一圈不能畫的邊（牆上便條的 CSS px）：
+// 上面到 ✕ 下方再 16px、下面到頭像和日期上方再 12px、左右各 12px
+const DEL_SPACE = 16;
+const FOOT_SPACE = 12;
+const SIDE_SPACE = 12;
+// 主題紙能畫的地方（座標 0–1000）：inside = 只能畫在這個長方形裡，avoid = 這些圖案上不能畫
+// frames.js 跟 widget 共用一份，所以這些只放在這裡
+const DRAW_AREAS = {
+  retro: { inside: [39, 157, 970, 900] }, // 白色畫布裡面
+  stage: { avoid: (shapes) => shapes.slice(1) }, // 窗簾、上面的布簾、花、黃色地板都不能畫
+};
 
 const $ = (sel) => document.querySelector(sel);
 
 // ---------------------------------------------------------------- SVG
 function pathData(p) {
+  if (!p.length) return '';
   if (p.length <= 2) return `M${p[0]} ${p[1]}l0.1 0`; // 只點一下 = 一個點
   let d = `M${p[0]} ${p[1]}`;
   for (let i = 2; i < p.length - 2; i += 2) {
@@ -219,7 +231,8 @@ export function createNotes({ sb, toast, onChange }) {
   // ---- 畫板
   const pad = $('#pad');
   const surface = $('#pad-surface');
-  const newDraft = () => ({ id: crypto.randomUUID(), paper: 'yellow', strokes: [] });
+  // groups：每一次下筆分成了幾筆（碰到不能畫的地方會斷開），復原時一次拿掉一整次
+  const newDraft = () => ({ id: crypto.randomUUID(), paper: 'yellow', strokes: [], groups: [] });
   let draft = newDraft();
   let ink = Object.keys(INKS)[0];
   let width = Number(Object.keys(WIDTHS)[0]);
@@ -276,39 +289,171 @@ export function createNotes({ sb, toast, onChange }) {
   }
 
   // 畫的地方跟牆上一樣：SVG 是長方形，畫只放在中間的正方形裡
-  function addPoint(e) {
+  function surfaceBox() {
     const r = surface.getBoundingClientRect();
     const side = Math.min(r.width, r.height);
-    const left = r.left + (r.width - side) / 2;
-    const top = r.top + (r.height - side) / 2;
-    const at = (v, start) => Math.round(Math.min(1, Math.max(0, (v - start) / side)) * 1000);
-    const x = at(e.clientX, left);
-    const y = at(e.clientY, top);
+    return { side, left: r.left + (r.width - side) / 2, top: r.top + (r.height - side) / 2 };
+  }
+
+  // 不夾在 0–1000 裡：手指跑出紙外就算碰到邊，畫不出去
+  function toPad(e, box) {
+    const at = (v, start) => Math.round(((v - start) / box.side) * 1000);
+    return [at(e.clientX, box.left), at(e.clientY, box.top)];
+  }
+
+  // 能畫的長方形，換算成畫布上的座標（0–1000）
+  function drawRect(box) {
+    const note = $('#pad-note');
+    const px = box.side / note.offsetWidth; // 牆上 1px 在畫板上是幾 px
+    const k = 1000 / box.side;
+    // ✕ 本身的大小：字的寬度，以字的中心為中心的正方形
+    const range = document.createRange();
+    range.selectNodeContents($('#pad-del'));
+    const g = range.getBoundingClientRect();
+    const delBottom = (g.top + g.bottom) / 2 + g.width / 2;
+    // 畫板裡的日期縮小了，但牆上是原本的大小：先拿掉縮小再量
+    note.classList.add('measuring');
+    const footTop = Math.min($('#pad-avatar').getBoundingClientRect().top, $('#pad-date').getBoundingClientRect().top);
+    note.classList.remove('measuring');
+    return [
+      SIDE_SPACE * px * k,
+      (delBottom + DEL_SPACE * px - box.top) * k,
+      1000 - SIDE_SPACE * px * k,
+      (footTop - FOOT_SPACE * px - box.top) * k,
+    ];
+  }
+
+  // 主題紙上不能畫的圖案：放進一個看不見的 SVG，才能問「這一點在不在圖案上」
+  let probe = null;
+  function avoidPaths(paper, half) {
+    const area = DRAW_AREAS[paper];
+    if (!area?.avoid) return [];
+    if (!probe) {
+      probe = document.createElementNS(SVG_NS, 'svg');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      document.body.append(probe);
+    }
+    const paths = area.avoid(FRAMES[paper].shapes).filter((sh) => sh.d).map((sh) => {
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', sh.d);
+      path.setAttribute('stroke-width', String(half * 2 + (sh.w || 0)));
+      path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('stroke-linecap', 'round');
+      return path;
+    });
+    probe.replaceChildren(...paths);
+    return paths;
+  }
+
+  function blocked([x, y]) {
+    const { half, inside, avoid } = live.area;
+    if (x < inside[0] + half || x > inside[2] - half || y < inside[1] + half || y > inside[3] - half) return true;
+    if (!avoid.length) return false;
+    const pt = new DOMPoint(x, y);
+    return avoid.some((path) => path.isPointInFill(pt) || path.isPointInStroke(pt));
+  }
+
+  // out 在外面、inside 在裡面：找兩點之間、還在外面的最後一點（就是碰到邊的地方）
+  function edge(out, inside) {
+    let a = out;
+    let b = inside;
+    for (let i = 0; i < 10; i++) {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (blocked(m)) b = m;
+      else a = m;
+    }
+    return a.map(Math.round);
+  }
+
+  function push([x, y], force) {
     const p = live.stroke.p;
-    if (p.length && Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < MIN_STEP) return;
+    if (!force && p.length && Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < MIN_STEP) return;
     p.push(x, y);
+    live.path.setAttribute('d', pathData(p));
+  }
+
+  // 從不能畫的地方出來：前面那段收起來，接著畫新的一筆
+  function split() {
+    if (!live.stroke.p.length) return;
+    draft.strokes.push(live.stroke);
+    live.count += 1;
+    live.stroke = { c: live.stroke.c, w: live.stroke.w, p: [] };
+    live.path = strokePath(live.stroke);
+    surface.append(live.path);
+  }
+
+  function addPoint(e) {
+    const cur = toPad(e, live.box);
+    const prev = live.raw;
+    live.raw = cur;
+    const inNow = blocked(cur);
+    if (!prev) {
+      if (!inNow) push(cur, true);
+      return;
+    }
+    if (blocked(prev)) {
+      if (inNow) return;
+      split();
+      push(edge(cur, prev), true); // 從邊上接著畫
+      push(cur);
+      return;
+    }
+    if (inNow) {
+      push(edge(prev, cur), true); // 畫到邊上就停
+      return;
+    }
+    // 兩點都在外面，但手很快劃過一個角：中間有碰到也要斷開
+    const steps = Math.ceil(Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) / 4);
+    const hits = [];
+    for (let i = 1; i < steps; i++) {
+      const pt = [prev[0] + ((cur[0] - prev[0]) * i) / steps, prev[1] + ((cur[1] - prev[1]) * i) / steps];
+      if (blocked(pt)) hits.push(pt);
+    }
+    if (hits.length) {
+      push(edge(prev, hits[0]), true);
+      split();
+      push(edge(cur, hits[hits.length - 1]), true);
+    }
+    push(cur);
   }
 
   surface.addEventListener('pointerdown', (e) => {
     if (live || saving || e.button !== 0) return; // 只認第一根手指
     e.preventDefault();
     surface.setPointerCapture(e.pointerId);
-    live = { pointerId: e.pointerId, stroke: { c: ink, w: width, p: [] } };
-    addPoint(e);
-    live.path = strokePath(live.stroke);
+    const box = surfaceBox();
+    const stroke = { c: ink, w: width, p: [] };
+    live = { pointerId: e.pointerId, stroke, path: strokePath(stroke), box, raw: null, count: 0 };
+    const half = width / 2;
+    // 便條的安全邊距，主題紙再跟它自己能畫的地方取交集
+    // 主題紙的圖案（白色畫布的邊、窗簾、花）也一樣離 12px
+    const space = (SIDE_SPACE * 1000) / $('#pad-note').offsetWidth;
+    const rect = drawRect(box);
+    const frame = DRAW_AREAS[draft.paper]?.inside;
+    const inside = frame
+      ? [Math.max(rect[0], frame[0] + space), Math.max(rect[1], frame[1] + space), Math.min(rect[2], frame[2] - space), Math.min(rect[3], frame[3] - space)]
+      : rect;
+    live.area = { half, inside, avoid: avoidPaths(draft.paper, half + space) };
     surface.append(live.path);
+    addPoint(e);
   });
 
   surface.addEventListener('pointermove', (e) => {
     if (e.pointerId !== live?.pointerId) return;
     const events = e.getCoalescedEvents?.() ?? [];
     (events.length ? events : [e]).forEach(addPoint);
-    live.path.setAttribute('d', pathData(live.stroke.p));
   });
 
   function endStroke(e) {
     if (e.pointerId !== live?.pointerId) return;
-    draft.strokes.push(live.stroke);
+    if (live.stroke.p.length) {
+      draft.strokes.push(live.stroke);
+      live.count += 1;
+    } else {
+      live.path.remove();
+    }
+    if (live.count) draft.groups.push(live.count);
     live = null;
     updateButtons();
   }
@@ -348,13 +493,25 @@ export function createNotes({ sb, toast, onChange }) {
 
   // 關掉時保留還沒貼上的畫，下次可以繼續
   $('#pad-close').addEventListener('click', () => pad.close());
+  // 點畫板外面的暗色地方也關掉：按下和放開都要在外面，畫到外面放開不算
+  const outside = (e) => {
+    if (e.target !== pad) return false;
+    const r = pad.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let downOutside = false;
+  pad.addEventListener('pointerdown', (e) => (downOutside = outside(e)));
+  pad.addEventListener('click', (e) => {
+    if (downOutside && outside(e)) pad.close();
+    downOutside = false;
+  });
   pad.addEventListener('close', () => {
     live = null;
     onChange();
   });
 
   $('#pad-undo').addEventListener('click', () => {
-    draft.strokes.pop();
+    draft.strokes.splice(-(draft.groups.pop() ?? 1));
     redraw();
   });
 

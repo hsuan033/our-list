@@ -91,9 +91,11 @@
       <div id="pad-note" class="note pad-note">
         <svg id="pad-surface" class="ink pad-surface" viewBox="0 0 1000 1000" role="img" aria-label="Drawing area"></svg>
         <div class="note-foot">
-          <img class="note-avatar" src="icons/me.svg" alt="Me">
+          <img id="pad-avatar" class="note-avatar" src="icons/me.svg" alt="Me">
           <span id="pad-date"></span>
         </div>
+        <!-- 看不見的 ✕：只用來量位置，畫到它旁邊 16px 內就畫不下去 -->
+        <button id="pad-del" class="note-del" type="button" tabindex="-1" aria-hidden="true" disabled>✕</button>
       </div>
     </div>
     <p id="pad-error" class="error" role="alert"></p>

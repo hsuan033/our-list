@@ -13,6 +13,7 @@
   --brand: #3a76c4;          /* 焦點外框 */
   --accent: #22305c;         /* 主要按鈕（CTA）：跟字同一個深藍，白字 */
   --accent-pressed: #18234a;
+  --logout: #4f5c80;         /* CTA 深藍偏灰 */
   --on-accent: #ffffff;
   --disabled-bg: #ececef;    /* 還不能按的按鈕：淺灰圓 */
   --disabled-fg: #a3a6b3;
@@ -65,6 +66,7 @@
     --brand: #8fc3f0;
     --accent: #f1f0fa;         /* 暗色：跟字同一個淺色 */
     --accent-pressed: #dcdaeb;
+    --logout: #8e9aba;
     --on-accent: #22305c;
     --disabled-bg: rgba(255, 255, 255, 0.1);
     --disabled-fg: #80849a;
@@ -252,13 +254,24 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
   gap: 12px;
   padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 16px) 18px calc(env(safe-area-inset-left) + 20px);
 }
+/* Log out：不鼓勵按，所以用跟 CTA 深藍同色系的灰、字小一點（還是保留 44px 好按的高度）
+   天空藍底上 4.6:1，看得清楚但不搶眼 */
 .logout {
   min-height: 44px;
   padding: 0 4px;
-  color: var(--ink);
-  font-size: 15px;
+  color: var(--logout);
+  font-size: 13px;
   font-weight: 500;
+  text-decoration: underline 1px transparent; /* 線先藏起來，hover 時才出現 */
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--ease);
 }
+/* 滑鼠移上去：底下出現一條線。手機沒有 hover，按下去的時候才出現 */
+@media (hover: hover) {
+  .logout:hover { text-decoration-color: currentColor; }
+}
+.logout:active,
+.logout:focus-visible { text-decoration-color: currentColor; }
 
 .top h1 {
   margin: 0;
@@ -518,7 +531,8 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
   color: var(--muted);
   padding: 48px 0;
 }
-#empty { display: grid; gap: 4px; }
+/* 清單是空的：放在文件上方到輸入框之間的正中間 */
+#empty { flex: 1; display: grid; align-content: center; gap: 4px; margin-top: -20px; } /* 抵掉 .lists 上方的 20px，上下才一樣 */
 #empty strong {
   color: var(--ink);
   font-size: 20px;
@@ -662,6 +676,7 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
   box-shadow: var(--shadow-floating);
 }
 .pad::backdrop { background: rgba(0, 0, 0, 0.4); }
+.pad { user-select: none; -webkit-user-select: none; } /* 在外面連點時不會把「Close」選起來 */
 
 .pad button { min-height: 44px; }
 .pad .icon-button { width: 44px; padding: 0; display: grid; place-items: center; }
@@ -702,6 +717,17 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
   user-select: none;
   -webkit-user-select: none;
 }
+/* 畫板裡整張便條放大了，日期和頭像也跟著變很大：只有它們縮回去，字大概 14px
+   （量能畫的範圍時 JS 會先加 .measuring 拿掉縮小，照牆上的大小算） */
+.pad-note .note-foot {
+  scale: calc(14 / 11 / var(--note-scale, 1));
+  transform-origin: 8px 100%;
+}
+.pad-note[data-frame] .note-foot { transform-origin: 8px 50%; }
+.pad-note[data-paper="stage"] .note-foot { transform-origin: 50% 50%; }
+.pad-note[data-paper="retro"] .note-foot { transform-origin: calc(4% + 6px) 100%; }
+.pad-note.measuring .note-foot { scale: none; }
+.pad .note-del { min-height: 0; visibility: hidden; } /* 畫的時候不顯示 ✕，但還是在同一個位置 */
 .pad .error { margin: 6px 0 0; }
 
 /* 工具列：筆色 | 粗細 | 復原 */
