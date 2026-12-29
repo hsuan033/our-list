@@ -22,19 +22,22 @@
 <body>
   <!-- Login -->
   <main id="login-view" class="login" hidden>
+    <!-- 窗戶插畫：窗台比下面的卡片寬一點，左右各凸出去一點點 -->
     <div class="login-card">
-      <div class="logo" aria-hidden="true">✓</div>
-      <h1>Our little life</h1>
-      <form id="login-form">
-        <label>Email
-          <input id="email" type="email" autocomplete="username" inputmode="email" required>
-        </label>
-        <label>Password
-          <input id="password" type="password" autocomplete="current-password" required>
-        </label>
-        <button type="submit" class="primary">Log in</button>
-        <p id="login-error" class="error" role="alert"></p>
-      </form>
+      <img class="login-art" src="login-window.svg" alt="" aria-hidden="true">
+      <div class="login-body">
+        <h1><img src="login-title.svg" alt="Snugglers"></h1>
+        <form id="login-form">
+          <label>Email
+            <input id="email" type="email" autocomplete="username" inputmode="email" required>
+          </label>
+          <label>Password
+            <input id="password" type="password" autocomplete="current-password" required>
+          </label>
+          <button type="submit" class="primary">Log in</button>
+          <p id="login-error" class="error" role="alert"></p>
+        </form>
+      </div>
     </div>
   </main>
 
