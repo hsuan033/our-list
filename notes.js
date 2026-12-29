@@ -179,14 +179,17 @@ export function createNotes({ sb, toast, onChange }) {
 
   // ---- 便條牆
   function render() {
-    const message = {
-      loading: 'Loading…',
-      missing: 'Notes aren’t set up yet: run notes.sql in Supabase first',
-      error: 'Couldn’t load notes. Try again later.',
-      ready: notes.length ? '' : 'No notes yet. Draw one for your partner.',
+    // 跟清單的空狀態一樣：一行標題、下面一行說明
+    const [title, text] = {
+      loading: ['Loading…', ''],
+      missing: ['Notes aren’t set up yet', 'Run notes.sql in Supabase first.'],
+      error: ['Couldn’t load notes', 'Try again later.'],
+      ready: notes.length ? ['', ''] : ['No notes yet', 'Draw one for your partner.'],
     }[status];
-    $('#notes-message').textContent = message;
-    $('#notes-message').hidden = !message;
+    $('#notes-title').textContent = title;
+    $('#notes-text').textContent = text;
+    $('#notes-text').hidden = !text;
+    $('#notes-message').hidden = !title;
     $('#new-note').hidden = status !== 'ready';
     $('#new-note').textContent = draft.strokes.length ? 'Keep drawing' : 'Draw a note';
     $('#notes-wall').replaceChildren(...notes.map(noteCard));

@@ -533,7 +533,8 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
 }
 /* 清單是空的：放在文件上方到輸入框之間的正中間 */
 #empty { flex: 1; display: grid; align-content: center; gap: 4px; margin-top: -20px; } /* 抵掉 .lists 上方的 20px，上下才一樣 */
-#empty strong {
+#empty strong,
+#notes-message strong {
   color: var(--ink);
   font-size: 20px;
   font-weight: 600;
@@ -570,6 +571,9 @@ html:has(.login:not([hidden])), html:has(.login:not([hidden])) body { background
   grid-template-columns: repeat(2, minmax(0, 1fr)); /* 一排兩張，往下排 */
   gap: 28px 20px;
 }
+.wall:empty { display: none; } /* 沒有便條時不佔位置，訊息才會在正中間 */
+/* 便條牆的訊息（還沒有便條、載入中、出錯）：放在文件上方到「Draw a note」之間的正中間 */
+#notes-message { flex: 1; display: grid; align-content: center; gap: 4px; padding: 48px 24px; }
 
 /* 便條是正方形，畫填滿整張紙；誰寫的和日期、撕掉的 ✕ 都放在紙上的空白裡 */
 .note {
